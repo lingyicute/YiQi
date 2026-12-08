@@ -33,8 +33,24 @@ jobs:
           node-version: 20
           cache: npm
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/subset_font.py
+
       - name: Install dependencies
         run: npm ci
+
+      # 字体子集更新：扫描 index.html 与 src/ 中的可渲染文本，
+      # 重新下载完整 Nebulove 字体并生成子集，同时更新 style.css 的 @font-face。
+      # 必须在 typecheck / test / build 之前执行，保证本次构建用到最新子集。
+      - name: Install font subset tooling
+        run: pip install fonttools brotli
+
+      - name: Update font subset
+        run: npm run subset:font
 
       - name: Typecheck
         run: npm run typecheck
@@ -48,11 +64,13 @@ jobs:
       - name: Commit build output back to repo
         run: |
           git config user.name "lingyicute"
-          git config user.email "160479206+lingyicute@users.noreply.github.com"
+          git config user.email "xlyxinglinyi@gmail.com"
+          # 子集字体及其 @font-face 一并提交，使源码与 dist 保持一致
           git add -A -f dist
+          git add -A src/fonts src/style.css
           if git diff --cached --quiet; then
-            echo "dist/ 无变化，跳过提交"
+            echo "dist/ 与字体子集均无变化，跳过提交"
           else
-            git commit -m "build: 更新构建产物（源提交 $(git rev-parse --short HEAD)）"
+            git commit -m "build: 更新构建产物与字体子集（源提交 $(git rev-parse --short HEAD)）"
             git push
           fi
