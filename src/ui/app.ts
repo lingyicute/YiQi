@@ -624,7 +624,7 @@ class App {
       elapsed: this.elapsed,
       over: this.over,
       phase: this.phase,
-      removed: [...this.game.removedPoints()],
+      removed: this.phase === 'scoring' || this.over ? [...this.game.removedPoints()] : [],
     };
     LS.set('session', save);
   }
