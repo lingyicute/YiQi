@@ -619,7 +619,8 @@ class App {
       mode: this.mode,
       side: this.humanColor === BLACK ? 'B' : 'W',
       size: this.game.size as 9 | 13 | 19,
-      moves: this.game.moves.map((m) => ({ x: m.x, y: m.y })),
+      // LS.set 同步序列化，无需逐手复制棋谱。
+      moves: this.game.moves,
       elapsed: this.elapsed,
       over: this.over,
       phase: this.phase,

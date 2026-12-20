@@ -86,7 +86,7 @@ export type SessionSave = {
   mode: string;
   side: 'B' | 'W';
   size: 9 | 13 | 19;
-  moves: Array<{ x: number; y: number }>;
+  moves: readonly { x: number; y: number }[];
   elapsed: number;
   over: boolean;
   /** 可选字段兼容旧版存档；缺失时从末尾两次 PASS 推断。 */
@@ -119,7 +119,7 @@ export function parseSession(raw: unknown): SessionSave | null {
   if (s.size !== 9 && s.size !== 13 && s.size !== 19) return null;
   if (typeof s.over !== 'boolean' || !Array.isArray(s.moves) || !s.moves.length) return null;
   const size = s.size;
-  const moves: SessionSave['moves'] = [];
+  const moves: Array<SessionSave['moves'][number]> = [];
   for (const m of s.moves) {
     if (!m || typeof m !== 'object') return null;
     const { x, y } = m;
