@@ -50,10 +50,13 @@ export class SuperkoHistory {
       if (!boardKey.startsWith(prefix) || boardKey.length !== prefix.length + Math.ceil(BOARD_AREA / 3)) {
         throw new Error('Repetition history has the wrong board size');
       }
-      for (let p = 0; p < BOARD_AREA; p++) {
-        const value = boardKey.charCodeAt(prefix.length + Math.floor(p / 3)) - 65;
+      // Decode each triple once. The last character may contain padding.
+      for (let i = prefix.length, p = 0; i < boardKey.length; i++, p += 3) {
+        const value = boardKey.charCodeAt(i) - 65;
         if (value < 0 || value > 26) throw new Error('Invalid repetition history encoding');
-        if (Math.floor(value / 3 ** (2 - p % 3)) % 3 !== 0) this.baseOccupied[p] = 1;
+        if (value >= 9) this.baseOccupied[p] = 1;
+        if (p + 1 < BOARD_AREA && value % 9 >= 3) this.baseOccupied[p + 1] = 1;
+        if (p + 2 < BOARD_AREA && value % 3 !== 0) this.baseOccupied[p + 2] = 1;
       }
     }
     this.reset();
