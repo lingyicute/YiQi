@@ -32,6 +32,7 @@ export class SuperkoHistory {
   readonly ko: Exclude<KoRule, 'simple'>;
   private readonly base: Set<string>;
   private readonly path = new Set<string>();
+  // Color masks: BLACK = 1, WHITE = 2, both = 3.
   private readonly baseOccupied = new Uint8Array(BOARD_AREA);
   private readonly occupied = new Uint8Array(BOARD_AREA);
   private readonly baseHash: [number, number] = [0, 0];
@@ -54,9 +55,9 @@ export class SuperkoHistory {
       for (let i = prefix.length, p = 0; i < boardKey.length; i++, p += 3) {
         const value = boardKey.charCodeAt(i) - 65;
         if (value < 0 || value > 26) throw new Error('Invalid repetition history encoding');
-        if (value >= 9) this.baseOccupied[p] = 1;
-        if (p + 1 < BOARD_AREA && value % 9 >= 3) this.baseOccupied[p + 1] = 1;
-        if (p + 2 < BOARD_AREA && value % 3 !== 0) this.baseOccupied[p + 2] = 1;
+        this.baseOccupied[p] |= Math.floor(value / 9);
+        if (p + 1 < BOARD_AREA) this.baseOccupied[p + 1] |= Math.floor(value / 3) % 3;
+        if (p + 2 < BOARD_AREA) this.baseOccupied[p + 2] |= value % 3;
       }
     }
     this.reset();
@@ -102,7 +103,7 @@ export class SuperkoHistory {
       this.hash0 ^= h0;
       this.hash1 ^= h1;
     }
-    for (let p = 0; p < BOARD_AREA; p++) if (stones[p] !== EMPTY) this.occupied[p] = 1;
+    for (let p = 0; p < BOARD_AREA; p++) this.occupied[p] |= stones[p]!;
   }
 
   /** Re-rooting can preserve children only when the new request describes the
@@ -121,6 +122,9 @@ export class SuperkoHistory {
     const opponent = opponentOf(player);
     for (let p = 0; p < BOARD_AREA; p++) {
       if (pos.stones[p] !== EMPTY || p === pos.koPoint) continue;
+      // A surviving stone must match the color at this point in some prior board.
+      const seenColor = (this.occupied[p]! & player) !== 0;
+      if (!seenColor && !suicideLegal) continue;
       let gainsLiberty = false;
       let joinsFriend = false;
       for (let i = 0; i < NEIGHBOR_COUNTS[p]!; i++) {
@@ -131,9 +135,8 @@ export class SuperkoHistory {
       }
       const selfCapture = !gainsLiberty;
       if (selfCapture && !(suicideLegal && joinsFriend)) continue;
-      // KataGo's cheap exclusion: a new stone at a never-occupied point cannot
-      // recreate any earlier board. Self-capture still needs the exact check.
-      if (!this.occupied[p] && !selfCapture) continue;
+      // A legal self-capture leaves the point empty regardless of its history.
+      if (!seenColor && !selfCapture) continue;
       const undo = playMove(pos, p, player, captures, suicideLegal);
       try {
         const key = this.normalize(stonesRepetitionKey(pos.stones, opponent));

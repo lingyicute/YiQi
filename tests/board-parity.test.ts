@@ -5,6 +5,33 @@ import { SuperkoHistory, positionSuperkoBans, stonesRepetitionKey } from '../src
 import { situationalKey } from '../src/ai/superko';
 
 describe('UI rules / search board differential checks (Chinese PSK)', () => {
+  it('keeps both colors across a playout and drops only path positions on reset', () => {
+    setBoardSize(9);
+    const pos = { stones: new Uint8Array(81), koPoint: -1 };
+    const board = pos.stones.slice();
+    board[0] = 1;
+    const history = new SuperkoHistory('situational', [stonesRepetitionKey(board, 2)]);
+    board[0] = 2;
+    history.push(board, 1);
+    expect(history.bannedMoves(pos, 1, false)[0]).toBe(1);
+    expect(history.bannedMoves(pos, 2, false)[0]).toBe(1);
+    history.reset();
+    expect(history.bannedMoves(pos, 1, false)[0]).toBe(1);
+    expect(history.bannedMoves(pos, 2, false)[0]).toBe(0);
+  });
+
+  it('checks repetition after a legal self-capture at a never-occupied point', () => {
+    setBoardSize(9);
+    const stones = new Uint8Array(81);
+    stones[2] = stones[9] = stones[10] = 2;
+    const history = new SuperkoHistory('positional', [stonesRepetitionKey(stones, 2)]);
+    stones[0] = 1;
+    const pos = { stones, koPoint: -1 };
+    const before = stones.slice();
+    expect(history.bannedMoves(pos, 1, true)[1]).toBe(1);
+    expect(stones).toEqual(before);
+  });
+
   for (const size of [9, 13, 19]) {
     it(`${size}x${size}: decodes all three digits and the final point of a history key`, () => {
       setBoardSize(size);
