@@ -158,17 +158,17 @@ export class GoGame {
     const me = this._currentPlayerCache === 'black' ? 1 : 2;
     const opp = 3 - me;
 
-    // 快速排除：若邻接至少一个空点且不接触对方棋子，则既不可能提子也不可能自杀，必然合法。
     let hasEmptyNeighbor = false;
     let hasOppNeighbor = false;
     if (x > 0) { const v = board[y]![x - 1]!; if (v === 0) hasEmptyNeighbor = true; else if (v === opp) hasOppNeighbor = true; }
     if (x < n - 1) { const v = board[y]![x + 1]!; if (v === 0) hasEmptyNeighbor = true; else if (v === opp) hasOppNeighbor = true; }
     if (y > 0) { const v = board[y - 1]![x]!; if (v === 0) hasEmptyNeighbor = true; else if (v === opp) hasOppNeighbor = true; }
     if (y < n - 1) { const v = board[y + 1]![x]!; if (v === 0) hasEmptyNeighbor = true; else if (v === opp) hasOppNeighbor = true; }
-    // 未提子的着法只有落在己方曾占据（其后被提走）的点上，才可能重现历史局面。
+    // 邻空则不会自杀；落点从未有过己方棋子，则即使提子也不可能重现历史局面。
+    // 实际提子由 engine.place 执行，探测无需预演。
     const at = y * n + x;
     const mayRepeat = (this._everOccupied[at]! & me) !== 0;
-    if (hasEmptyNeighbor && !hasOppNeighbor && !mayRepeat) return { code: null };
+    if (hasEmptyNeighbor && !mayRepeat) return { code: null };
 
     const area = n * n;
     const cells = this._probeCells;
@@ -240,9 +240,9 @@ export class GoGame {
       return { code: 'suicide' };
     }
 
-    // 未提子且落点从未被己方占据时不可能重现历史局面，多数探测无需构造局面键。
+    // 已排除自杀，只有落点曾被己方占据才需检查全局同形。
     // 反例：两子被提、回提一子后对方停一手，再补回另一子即回到被提前的局面。
-    if (capturedCount === 0 && !mayRepeat) return { code: null };
+    if (!mayRepeat) return { code: null };
     const posKey = positionalKeyOfCells(cells, n);
     if (this._positionKeys.has(posKey)) {
       return { code: capturedCount === 1 && posKey === this._prevPosKey ? 'ko' : 'superko' };
