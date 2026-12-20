@@ -61,6 +61,14 @@ try {
     assert.equal(await page.evaluate(() => window.yiqi.phase), 'play');
   }, { save: { ...session, phase: 'scoring' } });
 
+  await test('holding Enter on the pass button cannot pass for both players', async page => {
+    await page.focus('#btnPass');
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    assert.deepEqual(await page.evaluate(() => [window.yiqi.phase, window.yiqi.game.moveNumber]), ['play', 1]);
+  });
+
   await test('resuming on AI turn schedules the AI', async page => {
     const calls = await page.evaluate(async () => {
       const app = window.yiqi; app.enterScoring(false);

@@ -224,6 +224,11 @@ function tryPlaceFromEvent(e: PointerEvent): void {
 /* ================= 键盘 ================= */
 document.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
+  // 按钮的原生回车激活也会连发，不能替下一位玩家操作或确认刚弹出的对话框。
+  if (e.key === 'Enter' && e.repeat) {
+    e.preventDefault();
+    return;
+  }
   if (app.dialogOpen) {
     if (e.key === 'Escape') {
       app.closeDialog();
