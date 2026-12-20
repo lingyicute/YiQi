@@ -144,6 +144,22 @@ try {
     await page.waitForTimeout(50);
   }, { save: { ...session, phase: 'scoring' } });
 
+  await test('AI passing into scoring dismisses only a pending resignation', async page => {
+    const result = await page.evaluate(async () => {
+      const app = window.yiqi;
+      app.mode = 'ai-hard';
+      Object.defineProperty(app.ai, 'ready', { get: () => true });
+      app.ai.finalOwnership = async () => null;
+      app.ai.chooseMove = async () => ({ x: -1, y: -1, isPass: true });
+      app.humanPlace(-1, -1);
+      document.getElementById('btnResign').click();
+      const opened = app.dialogOpen;
+      await Promise.resolve();
+      return [opened, app.phase, app.dialogOpen, app.over];
+    });
+    assert.deepEqual(result, [true, 'scoring', false, false]);
+  });
+
   await test('resignation stops timer and exports a standard SGF result', async page => {
     assert.deepEqual(await page.evaluate(async () => {
       const app = window.yiqi; app.humanPlace(1, 1); app.confirmResign();

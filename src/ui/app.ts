@@ -359,6 +359,8 @@ class App {
     this.ai.cancel();
     this.updateScoringUI();
     this.updateHUD();
+    // AI 可能在认输确认框打开时停一手，此时已不能认输。
+    if (this.dialogOpen && $('dialog').querySelector('[data-cmd="resign-confirm"]')) this.closeDialog();
     this.renderer.scheduleDraw();
     if (restored) return;
     if (this.mode !== 'pvp' && this.ai.ready) void this.autoMarkDead();
