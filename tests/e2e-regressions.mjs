@@ -51,6 +51,21 @@ try {
     assert.deepEqual(await page.evaluate(() => ({ phase: window.yiqi.phase, removed: [...window.yiqi.game.removedPoints()], timer: window.yiqi.timerRunning })), { phase: 'scoring', removed: [10], timer: false });
   });
 
+  await test('restore visits a marked chain once and preserves neighboring live stones', async page => {
+    const result = await page.evaluate(() => {
+      const app = window.yiqi;
+      const proto = Object.getPrototypeOf(app.game);
+      const original = proto.groupAt;
+      let visits = 0;
+      proto.groupAt = function (...args) { visits++; return original.apply(this, args); };
+      try { app.restoreSession(); } finally { proto.groupAt = original; }
+      return { visits, removed: [...app.game.removedPoints()] };
+    });
+    assert.deepEqual(result, { visits: 1, removed: [10, 11] });
+  }, { save: { ...session, phase: 'scoring', removed: [10, 11], moves: [
+    { x: 1, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 1 }, { x: -1, y: -1 }, { x: -1, y: -1 },
+  ] } });
+
   await test('legacy two-pass save restores scoring', async page => {
     assert.equal(await page.evaluate(() => window.yiqi.phase), 'scoring');
   }, { save: session });

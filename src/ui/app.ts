@@ -658,7 +658,11 @@ class App {
     $('sides').style.display = this.mode === 'pvp' ? 'none' : 'flex';
     const scoring = ses.phase === 'scoring' || (ses.phase === undefined && this.game.consecutivePasses >= 2);
     if (scoring) {
-      for (const point of ses.removed ?? []) this.game.setGroupRemoved(point % ses.size, Math.floor(point / ses.size), true);
+      // 存档按点记录，恢复时每串只遍历一次。
+      for (const point of ses.removed ?? []) {
+        const x = point % ses.size, y = Math.floor(point / ses.size);
+        if (!game.isRemoved(x, y)) game.setGroupRemoved(x, y, true);
+      }
       this.enterScoring(true);
       this.toast('已恢复计分阶段，标记死子后确认结果');
     } else {
