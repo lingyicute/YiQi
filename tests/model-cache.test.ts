@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { modelsCached } from '../src/ai/modelFiles';
 import { loadModelFile } from '../src/ai/modelCache';
 
 const url = '/ai/model';
@@ -10,6 +11,16 @@ const cached = (body?: string) => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe('model cache validation', () => {
+  it('only prunes older numbered YiQi model caches', async () => {
+    const remove = vi.fn(async () => true);
+    vi.stubGlobal('caches', {
+      keys: async () => ['yiqi-models-v1', 'yiqi-models-v2', 'yiqi-models-v3', 'yiqi-models-v10', 'yiqi-models-v1-copy', 'other-v1'],
+      open: async () => cached(),
+      delete: remove,
+    });
+    expect(await modelsCached()).toBe(false);
+    expect(remove.mock.calls).toEqual([['yiqi-models-v1']]);
+  });
   it('serves validated cached bytes without network', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     const cache = cached('good'); const progress = vi.fn();

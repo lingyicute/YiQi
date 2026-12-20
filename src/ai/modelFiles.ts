@@ -7,7 +7,7 @@
  *   拼接为 Blob URL 交给引擎 Worker（fetch 支持 blob: URL，引擎层零改动）。
  *
  * 下载结果写入 Cache Storage（CACHE_NAME），长期复用、二次打开零下载；
- * 旧版本缓存（同前缀、不同版本号）在首次打开缓存时清理。
+ * 旧版本缓存（同前缀、更低版本号）在首次打开缓存时清理。
  */
 import pako from 'pako';
 import { loadModelFile } from './modelCache';
@@ -28,7 +28,9 @@ export const MAIN_MODEL_RAW_BYTES = 4124446;
 /** 各分片的磁盘字节数（split -b 切片）：传输完整性校验用。 */
 export const HUMAN_SHARD_BYTES = [25165824, 25165824, 25165824, 23568758] as const;
 
-const CACHE_NAME = 'yiqi-models-v2';
+const CACHE_PREFIX = 'yiqi-models-v';
+const CACHE_VERSION = 2;
+const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
 export type DownloadProgress = {
   receivedBytes: number;
@@ -41,7 +43,6 @@ function withBase(path: string): string {
   return base + path;
 }
 
-const CACHE_PREFIX = 'yiqi-models-';
 let staleCachesPruned = false;
 
 /** 删除旧版本的模型缓存：人类网络约百兆，升级缓存版本后不清理会长期占用配额。 */
@@ -51,7 +52,11 @@ async function pruneStaleCaches(): Promise<void> {
   try {
     const names = await caches.keys();
     await Promise.all(names
-      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+      .filter((name) => {
+        if (!name.startsWith(CACHE_PREFIX)) return false;
+        const version = name.slice(CACHE_PREFIX.length);
+        return /^\d+$/.test(version) && Number(version) < CACHE_VERSION;
+      })
       .map((name) => caches.delete(name).catch(() => false)));
   } catch { /* 清理失败不影响使用 */ }
 }
