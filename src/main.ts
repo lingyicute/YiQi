@@ -147,7 +147,10 @@ $('btnResume').addEventListener('click', () => {
 $('btnConfirmScore').addEventListener('click', () => app.confirmScore());
 
 /* ================= 棋盘交互 ================= */
-let touchTap: { x0: number; y0: number; id: number } | null = null;
+let touchTap: {
+  x0: number; y0: number; id: number;
+  moves: typeof app.game.moves; ply: number; phase: App['phase'];
+} | null = null;
 const activeTouches = new Set<number>();
 const TAP_SLOP2 = 12 * 12;
 
@@ -159,7 +162,10 @@ function clearTouches(): void {
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') {
     activeTouches.add(e.pointerId);
-    touchTap = activeTouches.size === 1 ? { x0: e.clientX, y0: e.clientY, id: e.pointerId } : null;
+    touchTap = activeTouches.size === 1 ? {
+      x0: e.clientX, y0: e.clientY, id: e.pointerId,
+      moves: app.game.moves, ply: app.game.moveNumber, phase: app.phase,
+    } : null;
     return;
   }
   if (e.button !== 0) return; // 右键/中键不落子
@@ -189,7 +195,10 @@ window.addEventListener('pointerup', (e) => {
   if (touchTap && e.pointerId === touchTap.id && activeTouches.size === 0) {
     const dx = e.clientX - touchTap.x0;
     const dy = e.clientY - touchTap.y0;
+    const { moves, ply, phase } = touchTap;
     touchTap = null;
+    // 新局和悔棋会换棋谱，正常落子只追加；继续对局则只切换阶段。
+    if (moves !== app.game.moves || ply !== app.game.moveNumber || phase !== app.phase) return;
     if (dx * dx + dy * dy <= TAP_SLOP2 && e.target === canvas) {
       canvas.focus({ preventScroll: true });
       tryPlaceFromEvent(e);

@@ -416,6 +416,26 @@ try {
     assert.equal(await page.evaluate(() => document.querySelector('.dlg-title')?.textContent), '无法启用 AI');
   });
 
+  await test('a held touch cannot play for the next turn or in a new game', async page => {
+    const counts = await page.evaluate(() => {
+      const app = window.yiqi;
+      const board = document.getElementById('board');
+      const rect = board.getBoundingClientRect();
+      const touch = type => board.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, pointerType: 'touch', pointerId: 7,
+        clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+      }));
+      const tap = between => {
+        touch('pointerdown');
+        between();
+        touch('pointerup');
+        return app.game.moveNumber;
+      };
+      return [tap(() => app.humanPlace(0, 0)), tap(() => app.newGame()), tap(() => {})];
+    });
+    assert.deepEqual(counts, [1, 0, 1]);
+  });
+
   await test('keyboard move rejected by rules keeps the keyboard cursor visible', async page => {
     await page.evaluate(() => {
       const app = window.yiqi;
