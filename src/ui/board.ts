@@ -235,10 +235,9 @@ export class BoardRenderer {
     const pal = this.pal;
     const n = st.size;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    if (this.canvas.width !== Math.round(CW * dpr)) {
-      this.canvas.width = Math.round(CW * dpr);
-      this.canvas.height = Math.round(CW * dpr);
-    }
+    const pixels = Math.round(CW * dpr);
+    if (this.canvas.width !== pixels) this.canvas.width = pixels;
+    if (this.canvas.height !== pixels) this.canvas.height = pixels;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const G = this.geom();
     const { s, m, g, r: rr } = G;

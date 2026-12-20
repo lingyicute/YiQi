@@ -30,6 +30,20 @@ async function test(name, run, options = {}) {
 }
 
 try {
+  await test('a 300px board corrects the default 300 × 150 canvas height', async page => {
+    await page.setViewportSize({ width: 400, height: 800 });
+    const dimensions = await page.evaluate(async () => {
+      const canvas = document.getElementById('board');
+      canvas.removeAttribute('width');
+      canvas.removeAttribute('height');
+      document.getElementById('boardWrap').style.width = '300px';
+      window.yiqi.renderer.fitBoard();
+      await new Promise(requestAnimationFrame);
+      return [canvas.width, canvas.height];
+    });
+    assert.deepEqual(dimensions, [300, 300]);
+  });
+
   await test('malformed settings fall back to a supported board and playable mode without WASM', async page => {
     await page.waitForFunction(() => window.yiqi.wasmUnsupported);
     assert.equal(await page.evaluate(() => window.yiqi.game.size), 19);
