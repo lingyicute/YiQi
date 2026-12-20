@@ -4327,7 +4327,7 @@ export class MctsSearch {
           const endsGame = scoreTerminalNodes && move === PASS_MOVE && previousMove === PASS_MOVE;
 
           const childPlayer = opponentOf(player);
-          this.rootHistory?.push(sim.stones, childPlayer);
+          this.rootHistory?.push(sim.stones, childPlayer, move);
           consecutivePasses = move === PASS_MOVE ? consecutivePasses + 1 : 0;
           let childGraphH0 = 0;
           let childGraphH1 = 0;

@@ -12,7 +12,7 @@ describe('UI rules / search board differential checks (Chinese PSK)', () => {
     board[0] = 1;
     const history = new SuperkoHistory('situational', [stonesRepetitionKey(board, 2)]);
     board[0] = 2;
-    history.push(board, 1);
+    history.push(board, 1, 0);
     expect(history.bannedMoves(pos, 1, false)[0]).toBe(1);
     expect(history.bannedMoves(pos, 2, false)[0]).toBe(1);
     history.reset();
@@ -56,6 +56,7 @@ describe('UI rules / search board differential checks (Chinese PSK)', () => {
         setBoardSize(size);
         const game = new GoGame(size);
         const pos: SimPosition = { stones: new Uint8Array(size * size), koPoint: -1 };
+        const path = new SuperkoHistory('positional', game.repetitionHistory());
         let state = seed;
         const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state; };
         for (let i = 0; i < 400; i++) {
@@ -64,6 +65,7 @@ describe('UI rules / search board differential checks (Chinese PSK)', () => {
           const player = game.playerToMove === 'black' ? 1 : 2;
           const before = pos.stones.slice(), ko = pos.koPoint;
           const bans = positionSuperkoBans({ board: game.nnBoard(), currentPlayer: game.playerToMove, rules: 'chinese-ogs', repetitionHistory: game.repetitionHistory() }, pos);
+          expect(path.bannedMoves(pos, player, false)).toEqual(bans);
           const captured: number[] = [];
           let undo: UndoSnapshot | undefined;
           if (pass || !bans?.[move]) {
@@ -83,6 +85,7 @@ describe('UI rules / search board differential checks (Chinese PSK)', () => {
             expect(pos.koPoint).toBe(ko);
             expect(captured).toEqual([]);
             playMove(pos, move, player, captured);
+            path.push(pos.stones, player === 1 ? 2 : 1, move);
           } else {
             expect(pos.stones).toEqual(before);
             expect(pos.koPoint).toBe(ko);

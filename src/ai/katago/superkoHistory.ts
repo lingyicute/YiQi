@@ -2,7 +2,7 @@ import type { BoardState, GameRules, Player } from '../types';
 import { isSuicideLegal, rulesOf, type KoRule } from '../goRules';
 import { situationalKey } from '../superko';
 import {
-  BLACK, EMPTY, BOARD_AREA, BOARD_SIZE, NEIGHBOR_STARTS, NEIGHBOR_COUNTS, NEIGHBOR_LIST,
+  BLACK, EMPTY, PASS_MOVE, BOARD_AREA, BOARD_SIZE, NEIGHBOR_STARTS, NEIGHBOR_COUNTS, NEIGHBOR_LIST,
   computeLibertyMap, opponentOf, playMove, undoMove, type SimPosition, type StoneColor,
 } from './fastBoard';
 
@@ -95,7 +95,7 @@ export class SuperkoHistory {
     return true;
   }
 
-  push(stones: Uint8Array, playerToMove: StoneColor): void {
+  push(stones: Uint8Array, playerToMove: StoneColor, move: number): void {
     const key = this.normalize(stonesRepetitionKey(stones, playerToMove));
     if (!this.base.has(key) && !this.path.has(key)) {
       this.path.add(key);
@@ -103,7 +103,9 @@ export class SuperkoHistory {
       this.hash0 ^= h0;
       this.hash1 ^= h1;
     }
-    for (let p = 0; p < BOARD_AREA; p++) this.occupied[p] |= stones[p]!;
+    // Only the played point can gain a color. Captures never erase history,
+    // and a self-capture leaves the played point empty.
+    if (move !== PASS_MOVE) this.occupied[move] |= stones[move]!;
   }
 
   /** Re-rooting can preserve children only when the new request describes the
