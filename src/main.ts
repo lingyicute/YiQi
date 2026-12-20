@@ -212,6 +212,8 @@ canvas.addEventListener('pointerleave', () => {
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function tryPlaceFromEvent(e: PointerEvent): void {
+  // 点击菜单外部时，后续 click 才会收起菜单，不能先落子或标记死子。
+  if (menu.classList.contains('open') || app.dialogOpen) return;
   const c = app.renderer.eventCell(e);
   if (!c) return;
   if (app.phase === 'scoring') {

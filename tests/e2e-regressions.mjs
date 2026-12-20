@@ -286,6 +286,15 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'btnPalette');
   });
 
+  await test('clicking the board to dismiss the menu does not play a stone', async page => {
+    await page.click('#btnMenu');
+    await page.click('#board');
+    assert.equal(await page.getAttribute('#btnMenu', 'aria-expanded'), 'false');
+    assert.equal(await page.evaluate(() => window.yiqi.game.moveNumber), 0);
+    await page.click('#board');
+    assert.equal(await page.evaluate(() => window.yiqi.game.moveNumber), 1);
+  });
+
   await test('a dialog opened from the closed menu returns focus to the menu button', async page => {
     await page.click('#btnMenu');
     await page.focus('[data-act="help"]');
