@@ -811,7 +811,9 @@ class App {
   private scheduleGameOver(delay: number): void {
     const game = this.game;
     const revision = this.scoringRevision;
+    const dialogRevision = this.dialogRevision;
     setTimeout(() => {
+      if (this.dialogOpen || this.dialogRevision !== dialogRevision) return;
       if (this.over && this.game === game && this.scoringRevision === revision) this.showGameOver();
     }, delay);
   }

@@ -191,6 +191,13 @@ try {
     assert.equal(await page.evaluate(() => window.yiqi.dialogOpen), false);
   });
 
+  await test('delayed game-over dialog preserves a newly opened palette', async page => {
+    await page.click('#btnConfirmScore');
+    await page.click('#btnPalette');
+    await page.waitForTimeout(750);
+    assert.equal(await page.locator('#dialog .swatch.sel').isVisible(), true);
+  }, { save: { ...session, phase: 'scoring' } });
+
   await test('download completion cannot touch or close a replacement dialog', async page => {
     assert.equal(await page.evaluate(async () => {
       const app = window.yiqi;
