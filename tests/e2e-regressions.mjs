@@ -157,23 +157,23 @@ try {
       return app.dialogOpen && document.querySelector('.dlg-title').textContent.includes('规则说明');
     }), true);
   });
-  await test('rolling NN history matches replay across captures, passes, undo and new branches', async page => {
+  await test('engine NN history matches replay across captures, passes, undo and new branches', async page => {
     const result = await page.evaluate(() => {
       const app = window.yiqi;
       const Game = app.game.constructor;
       let matched = true, replayedOnMove = 0;
       const verify = () => {
         const replay = new Game(app.game.size);
-        let prev = null, prev2 = null;
+        let prev, prev2;
         for (const move of app.game.moves) {
-          prev2 = prev; prev = replay.board.map(row => row.slice());
+          prev2 = prev; prev = replay.nnBoard();
           if (move.x === -1) replay.pass(); else replay.place(move.x, move.y);
         }
-        matched &&= JSON.stringify(app.lastAnalyzedBoards.prev) === JSON.stringify(prev)
-          && JSON.stringify(app.lastAnalyzedBoards.prev2) === JSON.stringify(prev2);
+        matched &&= JSON.stringify(app.game.nnBoard(1)) === JSON.stringify(prev)
+          && JSON.stringify(app.game.nnBoard(2)) === JSON.stringify(prev2);
       };
       for (const size of [9, 13, 19]) {
-        app.settings.boardSize = size; app.newGame();
+        app.settings.boardSize = size; app.newGame(); verify();
         for (const [x, y] of [[8,8], [0,0], [1,0], [8,7], [0,1], [-1,-1], [3,3]]) {
           let calls = 0;
           const place = Game.prototype.place;

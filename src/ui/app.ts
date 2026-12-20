@@ -56,7 +56,6 @@ class App {
   ai = new AiPlayer();
   aiDownloadDismissed = false;
   private lastTurnHtml = '';
-  private lastAnalyzedBoards: { prev: number[][] | null; prev2: number[][] | null } = { prev: null, prev2: null };
 
   constructor() {
     this.game = new GoGame(this.settings.boardSize);
@@ -228,7 +227,6 @@ class App {
       this.elapsed = 0;
       $('timer').textContent = '00:00';
     }
-    this.lastAnalyzedBoards = { prev: null, prev2: null };
     LS.set('session', null);
     this.updateScoringUI();
     this.updateHUD();
@@ -252,36 +250,9 @@ class App {
     this.renderer.state.lastMove = last ? { x: last.x, y: last.y, at: -1000 } : null;
   }
 
-  private snapshotBoards(): void {
-    // 重放着法序列，得到当前局面的前一/前二手棋盘（NN 特征层需要）
-    // 只复制最后两手之前的棋盘，避免长棋谱每手都分配一份整盘拷贝
-    const replay = new GoGame(this.game.size);
-    const moves = this.game.moves;
-    const len = moves.length;
-    let prev2: number[][] | null = null;
-    let prev: number[][] | null = null;
-    for (let i = 0; i < len; i++) {
-      if (i === len - 2) prev2 = replay.board.map((r) => r.slice());
-      else if (i === len - 1) prev = replay.board.map((r) => r.slice());
-      const m = moves[i]!;
-      if (m.x === -1) replay.pass();
-      else replay.place(m.x, m.y);
-    }
-    this.lastAnalyzedBoards = {
-      prev,
-      prev2,
-    };
-  }
-
-  /** 正常落子只需滚动两帧；仅悔棋/续局需要完整重放。 */
-  private advanceBoards(previous: number[][]): void {
-    this.lastAnalyzedBoards = { prev: previous, prev2: this.lastAnalyzedBoards.prev };
-  }
-
   /** 执行一手（人类或 AI）：规则校验、音效、计时、存档与界面刷新；非法时棋盘不变并提示。 */
   private commitMove(x: number, y: number): boolean {
     const color = this.game.playerToMove === 'black' ? BLACK : WHITE;
-    const previous = this.game.board.map(row => row.slice());
     try {
       if (x === -1) this.game.pass();
       else this.game.place(x, y);
@@ -294,7 +265,6 @@ class App {
       }
       throw err;
     }
-    this.advanceBoards(previous);
     playStoneSound(color === WHITE, this.settings.sound);
     triggerHaptic('move');
     this.renderer.state.lastMove = { x, y, at: now() };
@@ -343,13 +313,12 @@ class App {
     this.aiThinking = true;
     this.updateHUD();
     try {
-      const snap = this.lastAnalyzedBoards;
       const game = this.game;
       const mv = await this.ai.chooseMove({
         difficulty: MODE_TO_DIFF[this.mode] || 'hard',
-        board: snapToNN(this.game),
-        previousBoard: nnFromGrid(snap.prev, this.game.size),
-        previousPreviousBoard: nnFromGrid(snap.prev2, this.game.size),
+        board: game.nnBoard(),
+        previousBoard: game.nnBoard(1),
+        previousPreviousBoard: game.nnBoard(2),
         currentPlayer: this.game.playerToMove,
         moveHistory: this.game.nnMoveHistory(),
         repetitionHistory: this.game.repetitionHistory(),
@@ -410,11 +379,10 @@ class App {
   private async autoMarkDead(): Promise<void> {
     const game = this.game;
     const revision = this.scoringRevision;
-    const snap = this.lastAnalyzedBoards;
     const ownership = await this.ai.finalOwnership({
-      board: snapToNN(this.game),
-      previousBoard: nnFromGrid(snap.prev, this.game.size),
-      previousPreviousBoard: nnFromGrid(snap.prev2, this.game.size),
+      board: game.nnBoard(),
+      previousBoard: game.nnBoard(1),
+      previousPreviousBoard: game.nnBoard(2),
       currentPlayer: this.game.playerToMove,
       moveHistory: this.game.nnMoveHistory(),
       repetitionHistory: this.game.repetitionHistory(),
@@ -585,7 +553,6 @@ class App {
     }
     this.syncBoard();
     this.renderer.state.removedPoints = new Set();
-    this.snapshotBoards();
     this.aiThinking = false;
     this.syncLastMove();
     this.updateHUD();
@@ -682,7 +649,6 @@ class App {
     this.renderer.cursor = { x: 0, y: 0 };
     this.renderer.hover = null;
     this.renderer.kbdCursor = false;
-    this.snapshotBoards();
     this.renderer.fitBoard();
     this.elapsed = ses.elapsed;
     $('timer').textContent = fmtTime(this.elapsed);
@@ -1198,22 +1164,6 @@ class App {
 
 /* ================= 工具 ================= */
 
-function snapToNN(game: GoGame) {
-  return game.nnBoard();
-}
-function nnFromGrid(grid: number[][] | null, size: number) {
-  if (!grid) return undefined;
-  const out: (null | 'black' | 'white')[][] = [];
-  for (let y = 0; y < size; y++) {
-    const row: (null | 'black' | 'white')[] = [];
-    for (let x = 0; x < size; x++) {
-      const v = grid[y]?.[x] ?? 0;
-      row.push(v === 1 ? 'black' : v === 2 ? 'white' : null);
-    }
-    out.push(row);
-  }
-  return out;
-}
 function trimNum(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }

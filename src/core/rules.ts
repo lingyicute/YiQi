@@ -283,12 +283,19 @@ export class GoGame {
   }
 
   /** 供 KataGo 的 NN 特征层：board[y][x] → 'black' | 'white' | null。 */
-  nnBoard(): NNBoardState {
+  nnBoard(): NNBoardState;
+  nnBoard(pliesAgo: 1 | 2): NNBoardState | undefined;
+  nnBoard(pliesAgo: 0 | 1 | 2 = 0): NNBoardState | undefined {
+    // 引擎为每一手（含停一手）保留独立快照，悔棋或续局后也可直接取用。
+    const current = this.engine.cur_move;
+    const board = pliesAgo === 0 ? this.board
+      : pliesAgo === 1 ? current.parent?.state.board : current.parent?.parent?.state.board;
+    if (!board) return undefined;
     const out: NNBoardState = [];
     for (let y = 0; y < this.size; y++) {
       const row: (Player | null)[] = [];
       for (let x = 0; x < this.size; x++) {
-        const v = this.engine.board[y]![x]!;
+        const v = board[y]![x]!;
         row.push(v === 1 ? 'black' : v === 2 ? 'white' : null);
       }
       out.push(row);
