@@ -187,56 +187,54 @@ export class GoGame {
       }
       return ++this._probeStamp;
     };
-    const flood = (start: number): { len: number; liberty: boolean } => {
+    // 有气即返回 0；仅无气时需要完整棋串，供提子时读取队列。
+    const surroundedSize = (start: number): number => {
       const tag = nextStamp();
       const color = cells[start]!;
       queue[0] = start;
       seen[start] = tag;
       let len = 1;
-      let liberty = false;
       for (let k = 0; k < len; k++) {
         const idx = queue[k]!;
         const px = idx % n;
         if (px > 0) {
           const nb = idx - 1, v = cells[nb]!;
-          if (v === 0) liberty = true;
-          else if (v === color && seen[nb] !== tag) { seen[nb] = tag; queue[len++] = nb; }
+          if (v === 0) return 0;
+          if (v === color && seen[nb] !== tag) { seen[nb] = tag; queue[len++] = nb; }
         }
         if (px < n - 1) {
           const nb = idx + 1, v = cells[nb]!;
-          if (v === 0) liberty = true;
-          else if (v === color && seen[nb] !== tag) { seen[nb] = tag; queue[len++] = nb; }
+          if (v === 0) return 0;
+          if (v === color && seen[nb] !== tag) { seen[nb] = tag; queue[len++] = nb; }
         }
         if (idx >= n) {
           const nb = idx - n, v = cells[nb]!;
-          if (v === 0) liberty = true;
-          else if (v === color && seen[nb] !== tag) { seen[nb] = tag; queue[len++] = nb; }
+          if (v === 0) return 0;
+          if (v === color && seen[nb] !== tag) { seen[nb] = tag; queue[len++] = nb; }
         }
         if (idx < area - n) {
           const nb = idx + n, v = cells[nb]!;
-          if (v === 0) liberty = true;
-          else if (v === color && seen[nb] !== tag) { seen[nb] = tag; queue[len++] = nb; }
+          if (v === 0) return 0;
+          if (v === color && seen[nb] !== tag) { seen[nb] = tag; queue[len++] = nb; }
         }
       }
-      return { len, liberty };
+      return len;
     };
 
     let capturedCount = 0;
     if (hasOppNeighbor) {
       const checkCapture = (nb: number): void => {
         if (cells[nb] !== opp) return; // 已被提走的对方棋串此时为 0，自然跳过
-        const group = flood(nb);
-        if (!group.liberty) {
-          capturedCount += group.len;
-          for (let k = 0; k < group.len; k++) cells[queue[k]!] = 0;
-        }
+        const count = surroundedSize(nb);
+        capturedCount += count;
+        for (let k = 0; k < count; k++) cells[queue[k]!] = 0;
       };
       if (x > 0) checkCapture(at - 1);
       if (x < n - 1) checkCapture(at + 1);
       if (y > 0) checkCapture(at - n);
       if (y < n - 1) checkCapture(at + n);
     }
-    if (!hasEmptyNeighbor && capturedCount === 0 && !flood(at).liberty) {
+    if (!hasEmptyNeighbor && capturedCount === 0 && surroundedSize(at) > 0) {
       return { code: 'suicide' };
     }
 
