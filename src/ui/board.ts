@@ -75,6 +75,9 @@ export class BoardRenderer {
   private pal: BoardTheme | null = null;
   private drawQueued = false;
   private resizeTimer: number | null = null;
+  /** 静止棋子位图（下标为棋色）：逐子计算渐变与阴影太慢，换配色或尺寸时重建。 */
+  private sprites: Array<HTMLCanvasElement | undefined> = [];
+  private spriteKey = '';
 
   hover: { x: number; y: number } | null = null;
   cursor = { x: 0, y: 0 };
@@ -134,6 +137,7 @@ export class BoardRenderer {
       deep,
       coord: dark ? rgbaOf('#efeafa', 0.5) : rgbaOf('#37304a', 0.5),
     };
+    this.spriteKey = '';
     this.scheduleDraw();
   }
 
@@ -189,8 +193,39 @@ export class BoardRenderer {
     });
   }
 
-  private drawStoneAt(cx: number, cy: number, r: number, p: number, alpha: number): void {
+  /** 以缓存位图绘制标准大小的棋子，对齐到设备像素以保持边缘锐利。 */
+  private drawStoneAt(cx: number, cy: number, r: number, p: number, alpha: number, dpr: number): void {
+    const key = `${r}:${dpr}`;
+    if (key !== this.spriteKey) {
+      this.spriteKey = key;
+      this.sprites = [];
+    }
+    let sprite = this.sprites[p];
+    if (!sprite) {
+      // 阴影参数以设备像素计（不随画布变换缩放），边距需容纳模糊与偏移
+      const half = Math.ceil(r * dpr + r * 0.42) + 2;
+      sprite = document.createElement('canvas');
+      sprite.width = sprite.height = half * 2;
+      const sctx = sprite.getContext('2d');
+      if (!sctx) {
+        this.paintStone(this.ctx, cx, cy, r, p, alpha);
+        return;
+      }
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.paintStone(sctx, half / dpr, half / dpr, r, p, 1);
+      this.sprites[p] = sprite;
+    }
     const ctx = this.ctx;
+    const side = sprite.width / dpr;
+    const left = Math.round(cx * dpr - sprite.width / 2) / dpr;
+    const top = Math.round(cy * dpr - sprite.width / 2) / dpr;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(sprite, left, top, side, side);
+    ctx.restore();
+  }
+
+  private paintStone(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, p: number, alpha: number): void {
     const pal = this.pal!;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -314,7 +349,7 @@ export class BoardRenderer {
     const ghostOK = this.hover && st.canPlay && !st.scoring &&
       st.board[this.hover.y]![this.hover.x] === EMPTY && !st.territory;
     if (ghostOK && this.hover) {
-      this.drawStoneAt(m + this.hover.x * g, m + this.hover.y * g, rr, st.previewColor, 0.42);
+      this.drawStoneAt(m + this.hover.x * g, m + this.hover.y * g, rr, st.previewColor, 0.42, dpr);
     }
 
     /* 键盘光标 */
@@ -328,7 +363,7 @@ export class BoardRenderer {
       ctx.stroke();
       ctx.restore();
       if (!ghostOK && st.canPlay && !st.scoring && st.board[this.cursor.y]![this.cursor.x] === EMPTY) {
-        this.drawStoneAt(m + this.cursor.x * g, m + this.cursor.y * g, rr, st.previewColor, 0.42);
+        this.drawStoneAt(m + this.cursor.x * g, m + this.cursor.y * g, rr, st.previewColor, 0.42, dpr);
       }
     }
 
@@ -343,7 +378,10 @@ export class BoardRenderer {
         const dead = st.removedPoints.has(y * n + x);
         let scale = 1;
         if (last && last.x === x && last.y === y && animT < 1) scale = 1 + 0.5 * (1 - animT) * (1 - animT);
-        this.drawStoneAt(m + x * g, m + y * g, rr * scale, p, dead ? 0.38 : 1);
+        const alpha = dead ? 0.38 : 1;
+        // 落子动画逐帧变化大小，直接矢量绘制
+        if (scale === 1) this.drawStoneAt(m + x * g, m + y * g, rr, p, alpha, dpr);
+        else this.paintStone(ctx, m + x * g, m + y * g, rr * scale, p, alpha);
         if (dead) {
           ctx.save();
           ctx.strokeStyle = p === BLACK ? '#e8e4f2' : '#3a3348';
