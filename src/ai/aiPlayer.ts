@@ -52,6 +52,8 @@ export class AiPlayer {
   private humanModelUrl: string | null = null;
   private humanBlob: Blob | null = null;
   private backend: string | null = null;
+  /** 初始化时向 Worker 请求的后端；实际后端（backend）可能是它的回退结果。 */
+  private requestedBackend: KataGoBackendPreference | undefined;
   private aborted = 0;
   private setupTask: Promise<void> | null = null;
   private setupAbort: AbortController | null = null;
@@ -122,6 +124,7 @@ export class AiPlayer {
       // 字节已齐、转入引擎初始化：通知所有监听者（含之后加入者的回放）
       onProgress(TOTAL_DOWNLOAD_BYTES, TOTAL_DOWNLOAD_BYTES, 0);
       this.client = new KataGoClient();
+      this.requestedBackend = backend;
       const init: InitResult = await this.client.init(mainModelUrl, backend);
       if (generation !== this.setupGeneration) throw new Error('canceled');
       this.backend = init.backend;
@@ -141,12 +144,6 @@ export class AiPlayer {
 
   get backendName(): string | null {
     return this.backend;
-  }
-
-  private activeBackend(): KataGoBackendPreference | undefined {
-    return this.backend === 'webgpu' || this.backend === 'wasm' || this.backend === 'cpu'
-      ? this.backend
-      : undefined;
   }
 
   /** 让正在进行的思考作废（悔棋/重开/换难度）。返回作废令牌。 */
@@ -179,7 +176,7 @@ export class AiPlayer {
 
     const analyzeArgs: AnalyzeArgs = {
       modelUrl: this.mainModelUrl,
-      backend: this.activeBackend(),
+      backend: this.requestedBackend,
       board: args.board,
       previousBoard: args.previousBoard,
       previousPreviousBoard: args.previousPreviousBoard,
@@ -260,7 +257,7 @@ export class AiPlayer {
     try {
       const analysis = await this.client.analyze({
         modelUrl: this.mainModelUrl,
-        backend: this.activeBackend(),
+        backend: this.requestedBackend,
         board: args.board,
         previousBoard: args.previousBoard,
         previousPreviousBoard: args.previousPreviousBoard,
@@ -299,5 +296,6 @@ export class AiPlayer {
     this.mainModelUrl = null;
     this.humanBlob = null;
     this.backend = null;
+    this.requestedBackend = undefined;
   }
 }

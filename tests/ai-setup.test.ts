@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiPlayer } from '../src/ai/aiPlayer';
-import { prepareModels, revokeModelUrl } from '../src/ai/modelFiles';
+import { preferredBackend, prepareModels, revokeModelUrl } from '../src/ai/modelFiles';
 import { KataGoClient } from '../src/ai/client';
 
 vi.mock('../src/ai/modelFiles', () => ({
@@ -134,7 +134,7 @@ describe('AI setup lifecycle', () => {
     expect(ai.status).toBe('idle');
   });
 
-  it('forwards the initialized backend and board history to chooseMove and finalOwnership', async () => {
+  it('forwards the requested backend and board history to chooseMove and finalOwnership', async () => {
     vi.mocked(prepareModels).mockResolvedValue(result());
     const ai = new AiPlayer();
     await ai.setup(() => {});
@@ -176,6 +176,24 @@ describe('AI setup lifecycle', () => {
       previousBoard: prev,
       previousPreviousBoard: prev2,
     }));
+    ai.dispose();
+  });
+
+  it('keeps requesting the original backend after the worker falls back, so the model is not reloaded', async () => {
+    vi.mocked(preferredBackend).mockResolvedValueOnce('webgpu');
+    vi.mocked(prepareModels).mockResolvedValue(result());
+    const ai = new AiPlayer();
+    await ai.setup(() => {});
+    const client = vi.mocked(KataGoClient).mock.results[0]!.value;
+    client.analyze.mockResolvedValue({ ownership: new Float32Array(81) });
+    await ai.finalOwnership({
+      board: Array.from({ length: 9 }, () => Array(9).fill(null)),
+      currentPlayer: 'black',
+      moveHistory: [],
+      rules: 'chinese-ogs',
+    });
+    expect(ai.backendName).toBe('wasm');
+    expect(client.analyze).toHaveBeenLastCalledWith(expect.objectContaining({ backend: 'webgpu' }));
     ai.dispose();
   });
 
