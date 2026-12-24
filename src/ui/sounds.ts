@@ -11,7 +11,8 @@ function ensureCtx(): AudioContext | null {
     const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtor) return null;
     if (!audioCtx) audioCtx = new AudioCtor();
-    if (audioCtx.state === 'suspended') void audioCtx.resume().catch(() => {});
+    // iOS 来电或切后台后会停在非标准的 'interrupted' 状态，同样需要恢复
+    if (audioCtx.state !== 'running') void audioCtx.resume().catch(() => {});
     return audioCtx;
   } catch {
     return null;
